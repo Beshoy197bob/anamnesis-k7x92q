@@ -125,6 +125,9 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 #nofav{text-align:center;color:#a8966c;margin:30px 0 30px 34px}
 .st{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:2;width:34px;height:34px;padding:0;border-radius:50%;background:rgba(10,6,4,.7);border:1px solid var(--g);color:#ecd9a0;cursor:pointer;font-size:1.05rem}
 .st.on{color:#ffd24a;text-shadow:0 0 8px #ffb300}
+ .png{position:fixed;top:calc(env(safe-area-inset-top,0px) + 74px);left:50%;transform:translateX(-50%);z-index:90;padding:12px 20px;border-radius:22px;background:linear-gradient(#c8294f,#7a1230);color:#f6e7b4;border:1px solid var(--g);box-shadow:0 0 24px rgba(200,41,79,.8);font-size:1.05rem;white-space:nowrap;animation:pngin .5s both,pngout .6s 4.4s both}
+@keyframes pngin{from{opacity:0;transform:translate(-50%,-14px)}}
+@keyframes pngout{to{opacity:0}}
 </style>
 <script>window.APP_CONFIG={url:"https://acygrvswludinqbealdp.supabase.co",anonKey:"sb_publishable_EP6iI-Osdp9jj4w0odmxNg_RIwl7VnL",emails:{Beshoy:"beshoy@anamnesis.com",Karen:"karen@anamnesis.com"}};</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
@@ -144,7 +147,7 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 </div>
 
 <div id="app" hidden>
-  <header><div class="av" id="hAv"></div><div><h2 id="hName"></h2><small><span id="cnt">0</span> memories<span id="tg"></span></small></div><div class="sp"></div><button class="btn" id="out">Logout</button></header>
+  <header><div class="av" id="hAv"></div><div><h2 id="hName"></h2><small><span id="cnt">0</span> memories<span id="tg"></span></small></div><div class="sp"></div><button class="btn" id="bell">🔔</button><button class="btn" id="ping">💭</button><button class="btn" id="out">Logout</button></header>
   <div id="err" hidden></div>
   <div class="wrap"><div id="tabs"><button class="tab on" data-f="all">All</button><button class="tab" data-f="fav">⭐ Favorites</button></div><div id="nofav" hidden>No favorites yet — tap ☆ on a memory ✠</div><div id="feed"></div><div id="empty" hidden>The chronicle is empty... capture your first memory ✠</div></div>
   <button id="fab">📷</button>
@@ -187,7 +190,7 @@ function login(){var pw=$("pin").value;if(!sb||!sel||!pw)return;
     if(r.error){$("pin").classList.add("shake");setTimeout(function(){$("pin").classList.remove("shake")},400);$("pinMsg").textContent="Wrong password";return}
     start(sel,true)})}
 $("pin").onkeydown=function(e){if(e.key==="Enter")login()};$("go").onclick=login;
-function start(u,fresh){enter(u,fresh);load();if(!subbed){subbed=true;sb.channel("m").on("postgres_changes",{event:"*",schema:"public",table:"memories"},load).subscribe()}}
+function start(u,fresh){enter(u,fresh);load();if(!subbed){subbed=true;sb.channel("m").on("postgres_changes",{event:"*",schema:"public",table:"memories"},load).on("postgres_changes",{event:"INSERT",schema:"public",table:"pings"},onPing).subscribe()}}
 function load(){sb.from("memories").select("*").order("ts",{ascending:false}).then(function(r){
   if(r.error){err("There was a problem loading the photos.");return}
   var rows=r.data,need=rows.map(function(x){return x.img_path}).filter(function(p){return !urls[p]});
@@ -285,6 +288,23 @@ function applyF(){var n=0;document.querySelectorAll("#feed .card").forEach(funct
   document.querySelectorAll("#feed .mo").forEach(function(h){var e=h.nextElementSibling,show=false;while(e&&!e.classList.contains("mo")){if(e.style.display!=="none")show=true;e=e.nextElementSibling}h.style.display=show?"":"none"});
   $("nofav").hidden=!(FILT==="fav"&&n===0&&Object.keys(seen).length>0)}
 document.querySelectorAll(".tab").forEach(function(b){b.onclick=function(){FILT=b.dataset.f;document.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("on",x===b)});applyF();window.scrollTo({top:0,behavior:"smooth"});par()}});
+ var VAPID="BDl4E59HygRd29AMSynW5Awh7wYfs2UX1TnU_fsoj0e-P0GEpftpeWM32sAsV8W4XgWhJdNBipZ6ah7mpvSB9Ow";
+function b64(u){var p="=".repeat((4-u.length%4)%4),s=(u+p).replace(/-/g,"+").replace(/_/g,"/"),r=atob(s),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o}
+$("bell").onclick=function(){
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)){toast("Add the app to Home Screen first");return}
+  Notification.requestPermission().then(function(p){
+    if(p!=="granted")throw new Error("denied");
+    return navigator.serviceWorker.register("sw.js")})
+  .then(function(){return navigator.serviceWorker.ready})
+  .then(function(r){return r.pushManager.getSubscription().then(function(s){return s||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID)})})})
+  .then(function(s){var j=s.toJSON();return sb.from("push_subs").upsert({endpoint:j.endpoint,username:me,sub:j})})
+  .then(function(r){if(r&&r.error)throw r.error;toast("Notifications on 🔔")})
+  .catch(function(e){console.error(e);toast("Couldn't enable notifications")})};
+function showPing(a){var e=E("div","png","💭 "+a+" is thinking of you");document.body.appendChild(e);if(navigator.vibrate)try{navigator.vibrate([80,60,80])}catch(x){}setTimeout(function(){e.remove()},5000)}
+function onPing(p){var r=p&&p.new;if(!r||r.author===me)return;showPing(r.author)}
+var lastPing=0;
+$("ping").onclick=function(){var n=Date.now();if(n-lastPing<30000){toast("Wait a moment 💭");return}lastPing=n;
+  sb.from("pings").insert({author:me,ts:n}).then(function(r){if(r.error){console.error(r.error);toast("Couldn't send");lastPing=0}else toast("Sent 💭")})};
 theme("Karen");
 if(!sb||String(CFG.url).indexOf("YOUR_")===0){err("Setup needed: add your Supabase URL and key in index.html (see README).")}
 else sb.auth.getSession().then(function(r){var ss=r.data&&r.data.session;if(!ss)return;
