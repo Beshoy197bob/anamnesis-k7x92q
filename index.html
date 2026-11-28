@@ -61,7 +61,7 @@ header .sp{flex:1}header .btn{padding:6px 12px;font-size:.75rem}
 .card::after{content:"✠";position:absolute;top:40px;left:-32px;font-size:1.3rem;color:var(--g);text-shadow:0 0 10px #ff9a3c}
 .glow{filter:drop-shadow(0 0 14px color-mix(in srgb,var(--c) 55%,transparent))}
 .arch{clip-path:var(--arch);background:linear-gradient(160deg,#f0d98a,var(--g) 40%,#6a5222);padding:5px 5px 0}
-.ph{position:relative;overflow:hidden;clip-path:var(--arch);background:#000}
+.ph{position:relative;overflow:hidden;clip-path:var(--arch);background:#000;min-height:260px}
 .ph img{display:block;width:100%;height:auto;transform:scale(1.12);will-change:transform;filter:sepia(.4) contrast(1.08) saturate(.75) brightness(.92);user-select:none;-webkit-user-drag:none}
 .ph::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(20,8,0,.75))}
 .exp{position:absolute;bottom:10px;left:10px;z-index:2;width:34px;height:34px;padding:0;border-radius:50%;background:rgba(10,6,4,.7);border:1px solid var(--g);color:#ecd9a0}
@@ -120,8 +120,8 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 <div id="splash"><div id="rose"></div>
   <h1>Anamnesis</h1><p>A chronicle for the two of us alone</p>
   <div class="profs">
-    <button class="prof" data-u="Beshoy" style="--c:#8fb0e0"><span class="av">🐈</span><b>Beshoy</b><small>Tap to enter</small></button>
-    <button class="prof" data-u="Karen" style="--c:#d6304a"><span class="av">🦌</span><b>Karen</b><small>Tap to enter</small></button>
+    <button class="prof" data-u="Beshoy" style="--c:#8fb0e0"><span class="av">🌙</span><b>Beshoy</b><small>Tap to enter</small></button>
+    <button class="prof" data-u="Karen" style="--c:#d6304a"><span class="av">🥀</span><b>Karen</b><small>Tap to enter</small></button>
   </div>
   <div id="pinBox" hidden><p id="pinMsg"></p><input id="pin" type="password" autocomplete="current-password" placeholder="Password"><button class="btn pri" id="go" style="margin-top:10px;width:100%">Enter</button></div>
 </div>
@@ -175,7 +175,9 @@ function load(){sb.from("memories").select("*").order("ts",{ascending:false}).th
   if(r.error){err("There was a problem loading the photos.");return}
   var rows=r.data,need=rows.map(function(x){return x.img_path}).filter(function(p){return !urls[p]});
   var q=need.length?sb.storage.from("photos").createSignedUrls(need,604800):Promise.resolve({data:[]});
-  q.then(function(s){(s.data||[]).forEach(function(o){if(o.signedUrl)urls[o.path]=o.signedUrl});
+  q.then(function(s){var bad=s.error?s.error.message:"";
+    (s.data||[]).forEach(function(o){if(o.signedUrl)urls[o.path]=o.signedUrl;else if(o.error&&!bad)bad=o.error});
+    if(bad){console.error("signed url error:",bad,s);err("Photos can't be read from storage: "+bad)}else err("");
     var docs=rows.map(function(x){return{id:x.id,data:function(){return{img:urls[x.img_path],caption:x.caption,author:x.author,ts:Number(x.ts),likes:x.likes||[]}}}});
     render({docs:docs,size:docs.length})})})}
 function enter(u,fresh){me=u;if(fresh)try{localStorage.setItem("who",u)}catch(e){}
@@ -219,7 +221,8 @@ function like(id,l){var a=(l||[]).slice(),i=a.indexOf(me);if(i<0)a.push(me);else
 function setLk(el,x){var l=x.likes||[],on=l.indexOf(me)>=0,b=el.querySelector(".lk");b.textContent=(on?"❤":"♡")+(l.length?" "+l.length:"");b.classList.toggle("on",on);el._l=l}
 function E(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function mk(doc){var x=doc.data(),id=doc.id,k=x.author==="Karen"?"Karen":"Beshoy",p=parts(x.ts),el=E("div","card");el.style.setProperty("--c",INK[k]);
-  var gl=E("div","glow");gl.style.setProperty("--c",TH[k].a);var ar=E("div","arch"),ph=E("div","ph"),im=E("img");im.alt="";im.loading="lazy";
+  var gl=E("div","glow");gl.style.setProperty("--c",TH[k].a);var ar=E("div","arch"),ph=E("div","ph"),im=E("img");im.alt="";
+  im.onerror=function(){console.error("image failed:",im.src);toast("Image failed to load")};
   if(typeof x.img==="string")im.src=x.img;ph.appendChild(im);
   var ex=E("button","exp","⤢");ex.onclick=function(){$("lb").querySelector("img").src=im.src;$("lb").classList.add("open")};ph.appendChild(ex);
   ar.appendChild(ph);gl.appendChild(ar);
@@ -229,7 +232,7 @@ function mk(doc){var x=doc.data(),id=doc.id,k=x.author==="Karen"?"Karen":"Beshoy
   var lt=0;ph.addEventListener("click",function(e){var n=Date.now();if(n-lt<320){lt=0;var r=ph.getBoundingClientRect();burst(ph,e.clientX-r.left,e.clientY-r.top);if(el._l.indexOf(me)<0)like(id,el._l)}else lt=n});
   if(me)io.observe(el);return el}
 function render(snap){var feed=$("feed"),ids={};
-  snap.docs.forEach(function(d,i){ids[d.id]=1;var el=seen[d.id];if(!el){el=seen[d.id]=mk(d);feed.insertBefore(el,feed.children[i]||null)}else setLk(el,d.data())});
+  snap.docs.forEach(function(d,i){ids[d.id]=1;var el=seen[d.id];if(!el){el=seen[d.id]=mk(d);feed.insertBefore(el,feed.children[i]||null)}else{var dd=d.data();setLk(el,dd);var im=el.querySelector(".ph img");if(im&&dd.img&&im.getAttribute("src")!==dd.img)im.src=dd.img}});
   Object.keys(seen).forEach(function(k){if(!ids[k]){seen[k].remove();delete seen[k]}});
   $("cnt").textContent=snap.size;$("empty").hidden=snap.size>0;par()}
 var tk=false;function par(){tk=false;var h=innerHeight/2;document.querySelectorAll(".ph img").forEach(function(im){var r=im.parentNode.getBoundingClientRect();
