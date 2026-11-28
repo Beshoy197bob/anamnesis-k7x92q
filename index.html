@@ -250,8 +250,12 @@ function mk(doc){var x=doc.data(),id=doc.id,k=x.author==="Karen"?"Karen":"Beshoy
  if(x.author!==me&&lastSeen&&x.ts>lastSeen){var nb=E("div","nw","✦ New");nb.onclick=function(){nb.remove()};el.appendChild(nb)}
   if(me)io.observe(el);return el}
 function render(snap){var feed=$("feed"),ids={};
+                        feed.querySelectorAll(".mo").forEach(function(e){e.remove()});
+                      
   snap.docs.forEach(function(d,i){ids[d.id]=1;var el=seen[d.id];if(!el){el=seen[d.id]=mk(d);feed.insertBefore(el,feed.children[i]||null)}else{var dd=d.data();setLk(el,dd);var im=el.querySelector(".ph img");if(im&&dd.img&&im.getAttribute("src")!==dd.img)im.src=dd.img}});
   Object.keys(seen).forEach(function(k){if(!ids[k]){seen[k].remove();delete seen[k]}});
+                        var lm="";snap.docs.forEach(function(d){var el=seen[d.id];if(!el)return;var t=new Date(d.data().ts),k=t.getFullYear()+"-"+t.getMonth();
+    if(k!==lm){lm=k;feed.insertBefore(E("div","mo",t.toLocaleDateString("en-US",{month:"long",year:"numeric"})),el)}});
   $("cnt").textContent=snap.size;$("empty").hidden=snap.size>0;par()}
 var tk=false;function par(){tk=false;var h=innerHeight/2;document.querySelectorAll(".ph img").forEach(function(im){var r=im.parentNode.getBoundingClientRect();
   if(r.bottom<0||r.top>innerHeight*1.2)return;im.style.transform="translateY("+(((r.top+r.height/2)-h)*-.05).toFixed(1)+"px) scale(1.12)"})}
