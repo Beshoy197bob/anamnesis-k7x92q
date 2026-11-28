@@ -119,6 +119,12 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
  .mo{margin:0 0 26px 34px;text-align:center;font:700 1.6rem/1 var(--black);color:#ecd9a0;text-shadow:0 0 14px rgba(255,150,40,.4);display:flex;align-items:center;gap:12px;position:relative}
 .mo::before,.mo::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--g))}
 .mo::after{transform:scaleX(-1)}
+ #tabs{display:flex;gap:10px;justify-content:center;margin:0 0 28px 34px}
+.tab{padding:7px 16px;border-radius:18px;background:rgba(10,6,4,.6);border:1px solid #6a5527;color:#a8966c;font:inherit;cursor:pointer}
+.tab.on{color:#ecd9a0;border-color:var(--g);box-shadow:0 0 12px rgba(212,175,85,.35)}
+#nofav{text-align:center;color:#a8966c;margin:30px 0 30px 34px}
+.st{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:2;width:34px;height:34px;padding:0;border-radius:50%;background:rgba(10,6,4,.7);border:1px solid var(--g);color:#ecd9a0;cursor:pointer;font-size:1.05rem}
+.st.on{color:#ffd24a;text-shadow:0 0 8px #ffb300}
 </style>
 <script>window.APP_CONFIG={url:"https://acygrvswludinqbealdp.supabase.co",anonKey:"sb_publishable_EP6iI-Osdp9jj4w0odmxNg_RIwl7VnL",emails:{Beshoy:"beshoy@anamnesis.com",Karen:"karen@anamnesis.com"}};</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
@@ -140,7 +146,7 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 <div id="app" hidden>
   <header><div class="av" id="hAv"></div><div><h2 id="hName"></h2><small><span id="cnt">0</span> memories<span id="tg"></span></small></div><div class="sp"></div><button class="btn" id="out">Logout</button></header>
   <div id="err" hidden></div>
-  <div class="wrap"><div id="feed"></div><div id="empty" hidden>The chronicle is empty... capture your first memory ✠</div></div>
+  <div class="wrap"><div id="tabs"><button class="tab on" data-f="all">All</button><button class="tab" data-f="fav">⭐ Favorites</button></div><div id="nofav" hidden>No favorites yet — tap ☆ on a memory ✠</div><div id="feed"></div><div id="empty" hidden>The chronicle is empty... capture your first memory ✠</div></div>
   <button id="fab">📷</button>
 </div>
 
@@ -189,7 +195,7 @@ function load(){sb.from("memories").select("*").order("ts",{ascending:false}).th
   q.then(function(s){var bad=s.error?s.error.message:"";
     (s.data||[]).forEach(function(o){if(o.signedUrl)urls[o.path]=o.signedUrl;else if(o.error&&!bad)bad=o.error});
     if(bad){console.error("signed url error:",bad,s);err("Photos can't be read from storage: "+bad)}else err("");
-    var docs=rows.map(function(x){return{id:x.id,data:function(){return{path:x.img_path,img:urls[x.img_path],caption:x.caption,author:x.author,ts:Number(x.ts),likes:x.likes||[]}}}});
+    var docs=rows.map(function(x){return{id:x.id,data:function(){return{path:x.img_path,img:urls[x.img_path],caption:x.caption,author:x.author,ts:Number(x.ts),likes:x.likes||[],fav:!!x.fav}}}});
     render({docs:docs,size:docs.length})})})}
 function enter(u,fresh){me=u;initSeen();if(fresh)try{localStorage.setItem("who",u)}catch(e){}
   theme(u);$("hAv").textContent=TH[u].e;$("hName").textContent=TH[u].n;
@@ -229,7 +235,7 @@ var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isInter
 function burst(box,x,y){var s=document.createElement("span");s.className="burst";s.textContent="🔥";s.style.left=x+"px";s.style.top=y+"px";box.appendChild(s);setTimeout(function(){s.remove()},950)}
 function like(id,l){var a=(l||[]).slice(),i=a.indexOf(me);if(i<0)a.push(me);else a.splice(i,1);
   sb.from("memories").update({likes:a}).eq("id",id).then(function(r){if(r.error)toast("Couldn't send the like");else load()})}
-function setLk(el,x){var l=x.likes||[],on=l.indexOf(me)>=0,b=el.querySelector(".lk");b.textContent=(on?"❤":"♡")+(l.length?" "+l.length:"");b.classList.toggle("on",on);el._l=l}
+function setLk(el,x){setFav(el,x);var l=x.likes||[],on=l.indexOf(me)>=0,b=el.querySelector(".lk");b.textContent=(on?"❤":"♡")+(l.length?" "+l.length:"");b.classList.toggle("on",on);el._l=l}
 function delMem(id,path,btn){if(!confirm("Delete this memory? This can't be undone."))return;btn.disabled=true;
   sb.from("memories").delete().eq("id",id).select().then(function(r){
     if(r.error||!r.data||!r.data.length){btn.disabled=false;console.error("delete row failed:",r.error);toast("Couldn't delete (no permission)");return}
@@ -241,6 +247,7 @@ function mk(doc){var x=doc.data(),id=doc.id,k=x.author==="Karen"?"Karen":"Beshoy
   im.onerror=function(){console.error("image failed:",im.src);toast("Image failed to load")};
   if(typeof x.img==="string")im.src=x.img;ph.appendChild(im);
   var ex=E("button","exp","⤢");ex.onclick=function(){$("lb").querySelector("img").src=im.src;$("lb").classList.add("open")};ph.appendChild(ex);
+                   var st=E("button","st","☆");st.title="Favorite";st.onclick=function(e){e.stopPropagation();favMem(id,el._f,st)};st.ondblclick=function(e){e.stopPropagation()};ph.appendChild(st);
   if(x.author===me){var dl=E("button","del","🗑");dl.title="Delete";dl.onclick=function(e){e.stopPropagation();delMem(id,x.path,dl)};dl.ondblclick=function(e){e.stopPropagation()};ph.appendChild(dl)}
   ar.appendChild(ph);gl.appendChild(ar);
   var pl=E("div","plaque");pl.appendChild(E("div","nm",TH[k].e+" "+k+" "+TH[k].e));pl.appendChild(E("div","dy",p.day));pl.appendChild(E("div","dt",p.date));pl.appendChild(E("div","tm",p.time));
@@ -256,7 +263,7 @@ function render(snap){var feed=$("feed"),ids={};
   Object.keys(seen).forEach(function(k){if(!ids[k]){seen[k].remove();delete seen[k]}});
                         var lm="";snap.docs.forEach(function(d){var el=seen[d.id];if(!el)return;var t=new Date(d.data().ts),k=t.getFullYear()+"-"+t.getMonth();
     if(k!==lm){lm=k;feed.insertBefore(E("div","mo",t.toLocaleDateString("en-US",{month:"long",year:"numeric"})),el)}});
-  $("cnt").textContent=snap.size;$("empty").hidden=snap.size>0;par()}
+  $("cnt").textContent=snap.size;$("empty").hidden=snap.size>0;applyF();par()}
 var tk=false;function par(){tk=false;var h=innerHeight/2;document.querySelectorAll(".ph img").forEach(function(im){var r=im.parentNode.getBoundingClientRect();
   if(r.bottom<0||r.top>innerHeight*1.2)return;im.style.transform="translateY("+(((r.top+r.height/2)-h)*-.05).toFixed(1)+"px) scale(1.12)"})}
 addEventListener("scroll",function(){if(!tk){tk=true;requestAnimationFrame(par)}},{passive:true});
@@ -270,6 +277,14 @@ tgo();setInterval(tgo,3600000);
 function initSeen(){try{var v=localStorage.getItem("seen_"+me);lastSeen=v?Number(v):Date.now()}catch(e){lastSeen=Date.now()}}
 function saveSeen(){if(!me)return;try{localStorage.setItem("seen_"+me,String(Date.now()))}catch(e){}}
 document.addEventListener("visibilitychange",function(){if(document.hidden)saveSeen()});addEventListener("pagehide",saveSeen);
+ var FILT="all";
+function setFav(el,x){el._f=!!x.fav;el.dataset.fav=x.fav?"1":"0";var s=el.querySelector(".st");if(s){s.textContent=x.fav?"★":"☆";s.classList.toggle("on",!!x.fav)}}
+function favMem(id,cur,btn){btn.disabled=true;sb.from("memories").update({fav:!cur}).eq("id",id).select().then(function(r){btn.disabled=false;
+  if(r.error||!r.data||!r.data.length){console.error("fav failed:",r.error);toast("Couldn't update favorite");return}load()})}
+function applyF(){var n=0;document.querySelectorAll("#feed .card").forEach(function(c){var on=FILT==="all"||c.dataset.fav==="1";c.style.display=on?"":"none";if(on)n++});
+  document.querySelectorAll("#feed .mo").forEach(function(h){var e=h.nextElementSibling,show=false;while(e&&!e.classList.contains("mo")){if(e.style.display!=="none")show=true;e=e.nextElementSibling}h.style.display=show?"":"none"});
+  $("nofav").hidden=!(FILT==="fav"&&n===0&&Object.keys(seen).length>0)}
+document.querySelectorAll(".tab").forEach(function(b){b.onclick=function(){FILT=b.dataset.f;document.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("on",x===b)});applyF();window.scrollTo({top:0,behavior:"smooth"});par()}});
 theme("Karen");
 if(!sb||String(CFG.url).indexOf("YOUR_")===0){err("Setup needed: add your Supabase URL and key in index.html (see README).")}
 else sb.auth.getSession().then(function(r){var ss=r.data&&r.data.session;if(!ss)return;
