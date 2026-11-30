@@ -141,6 +141,13 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .gc.w{--o:.45;filter:grayscale(.4)}
 .gc.r{filter:drop-shadow(0 0 6px rgba(220,40,80,.7))}
 @keyframes gin{to{opacity:var(--o,1)}}
+ #upd{position:fixed;inset:0;z-index:95;background:rgba(5,3,2,.88);display:flex;align-items:center;justify-content:center;padding:16px}
+#upd[hidden]{display:none}
+#ubox{width:min(440px,100%);border:1px solid var(--g);border-radius:14px;padding:22px 18px;background:#140c09;box-shadow:0 0 40px rgba(0,0,0,.8);text-align:center;color:#ecd9a0}
+#ubox h3{margin:0 0 12px;font:700 1.7rem/1 var(--black)}
+#ubox p{margin:0 0 18px;color:#d8c690;white-space:pre-wrap;text-align:start;line-height:1.5}
+#ubox textarea{width:100%;min-height:110px;box-sizing:border-box;margin-bottom:14px;padding:10px;border-radius:8px;border:1px solid #6a5527;background:#0d0807;color:#ecd9a0;font:inherit;resize:vertical}
+#ubox .row{display:flex;gap:10px;justify-content:center}
 </style>
 <script>window.APP_CONFIG={url:"https://acygrvswludinqbealdp.supabase.co",anonKey:"sb_publishable_EP6iI-Osdp9jj4w0odmxNg_RIwl7VnL",emails:{Beshoy:"beshoy@anamnesis.com",Karen:"karen@anamnesis.com"}};</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
@@ -213,7 +220,7 @@ function load(){sb.from("memories").select("*").order("ts",{ascending:false}).th
     if(bad){console.error("signed url error:",bad,s);err("Photos can't be read from storage: "+bad)}else err("");
     var docs=rows.map(function(x){return{id:x.id,data:function(){return{path:x.img_path,img:urls[x.img_path],caption:x.caption,author:x.author,ts:Number(x.ts),likes:x.likes||[],fav:!!x.fav}}}});
     render({docs:docs,size:docs.length})})})}
-function enter(u,fresh){me=u;logVisit();initSeen();if(fresh)try{localStorage.setItem("who",u)}catch(e){}
+function enter(u,fresh){me=u;initUpd();logVisit();initSeen();if(fresh)try{localStorage.setItem("who",u)}catch(e){}
   theme(u);$("hAv").textContent=TH[u].e;$("hName").textContent=TH[u].n;
   $("splash").classList.add("out");$("app").hidden=false;setTimeout(function(){$("splash").hidden=true},950);
   document.querySelectorAll(".card").forEach(function(c){io.observe(c)})}
@@ -348,6 +355,35 @@ $("gb").onclick=function(){gd.hidden=false;$("gbody").textContent="…";
   sb.from("visits").select("day,who").order("day").limit(1000).then(function(r){
     if(r.error){console.error(r.error);$("gbody").textContent="Couldn't load the garden";return}
     drawGarden(r.data||[])})};
+ var updInit=false;
+function updBox(html){var o=$("upd");if(!o){o=E("div","");o.id="upd";o.innerHTML='<div id="ubox"></div>';document.body.appendChild(o)}o.hidden=false;$("ubox").innerHTML=html}
+function closeU(){var o=$("upd");if(o)o.hidden=true}
+function markUpd(ts){try{localStorage.setItem("upd_"+me,String(ts))}catch(e){}}
+function openSend(){
+  updBox('<h3>Send an update</h3><textarea id="umsg" placeholder="What is new?" maxlength="300" dir="auto"></textarea><div class="row"><button class="btn" id="usend">Send</button><button class="btn" id="ucx">Cancel</button></div>');
+  $("ucx").onclick=closeU;
+  $("usend").onclick=function(){var m=$("umsg").value.trim();if(!m){toast("Write something first");return}
+    $("usend").disabled=true;
+    sb.from("updates").insert({author:me,msg:m,ts:Date.now()}).then(function(r){
+      if(r.error){console.error(r.error);$("usend").disabled=false;toast("Couldn't send");return}
+      closeU();toast("Update sent 📣")})}}
+function showUpd(u){
+  updBox('<h3>✦ New update ✦</h3><p id="umt" dir="auto"></p><div class="row"><button class="btn" id="uok">Update</button><button class="btn" id="ulat">Later</button></div>');
+  $("umt").textContent=u.msg;
+  $("ulat").onclick=function(){markUpd(u.ts);closeU()};
+  $("uok").onclick=function(){markUpd(u.ts);$("uok").disabled=true;$("uok").textContent="Updating…";
+    var go=function(){location.reload()};
+    Promise.all([fetch(location.pathname,{cache:"reload"}),fetch("sw.js",{cache:"reload"})]).then(go,go)}}
+function checkUpd(){sb.from("updates").select("*").order("ts",{ascending:false}).limit(1).then(function(r){
+  var u=r.data&&r.data[0];if(!u||u.author===me)return;var s=0;try{s=Number(localStorage.getItem("upd_"+me))||0}catch(e){}
+  if(u.ts>s)showUpd(u)})}
+function onUpd(p){var u=p&&p.new;if(!u||u.author===me)return;showUpd(u)}
+function initUpd(){
+  var b=$("upb");
+  if(!b&&me==="Beshoy"){b=E("button","btn","📣");b.id="upb";b.title="Send an update";b.onclick=openSend;$("out").parentNode.insertBefore(b,$("out"))}
+  if(b)b.style.display=me==="Beshoy"?"":"none";
+  if(!updInit){updInit=true;sb.channel("upd").on("postgres_changes",{event:"INSERT",schema:"public",table:"updates"},onUpd).subscribe()}
+  checkUpd()}
 theme("Karen");
 if(!sb||String(CFG.url).indexOf("YOUR_")===0){err("Setup needed: add your Supabase URL and key in index.html (see README).")}
 else sb.auth.getSession().then(function(r){var ss=r.data&&r.data.session;if(!ss)return;
