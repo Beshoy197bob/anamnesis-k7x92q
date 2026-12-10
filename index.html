@@ -220,7 +220,7 @@ function load(){sb.from("memories").select("*").order("ts",{ascending:false}).th
     if(bad){console.error("signed url error:",bad,s);err("Photos can't be read from storage: "+bad)}else err("");
     var docs=rows.map(function(x){return{id:x.id,data:function(){return{path:x.img_path,img:urls[x.img_path],caption:x.caption,author:x.author,ts:Number(x.ts),likes:x.likes||[],fav:!!x.fav}}}});
     render({docs:docs,size:docs.length})})})}
-function enter(u,fresh){me=u;initUpd();logVisit();initSeen();if(fresh)try{localStorage.setItem("who",u)}catch(e){}
+function enter(u,fresh){me=u;initMsg();initUpd();logVisit();initSeen();if(fresh)try{localStorage.setItem("who",u)}catch(e){}
   theme(u);$("hAv").textContent=TH[u].e;$("hName").textContent=TH[u].n;
   $("splash").classList.add("out");$("app").hidden=false;setTimeout(function(){$("splash").hidden=true},950);
   document.querySelectorAll(".card").forEach(function(c){io.observe(c)})}
@@ -384,6 +384,31 @@ function initUpd(){
   if(b)b.style.display=me==="Beshoy"?"":"none";
   if(!updInit){updInit=true;sb.channel("upd").on("postgres_changes",{event:"INSERT",schema:"public",table:"updates"},onUpd).subscribe()}
   checkUpd()}
+ var msgInit=false;
+function markMsg(ts){try{localStorage.setItem("msg_"+me,String(ts))}catch(e){}}
+function openMsg(){
+  updBox('<h3>Send a message</h3><textarea id="umsg" placeholder="Write your message" maxlength="300" dir="auto"></textarea><div class="row"><button class="btn" id="usend">Send</button><button class="btn" id="ucx">Cancel</button></div>');
+  $("ucx").onclick=closeU;
+  $("usend").onclick=function(){var m=$("umsg").value.trim();if(!m){toast("Write something first");return}
+    $("usend").disabled=true;
+    sb.from("msgs").insert({author:me,msg:m,ts:Date.now()}).then(function(r){
+      if(r.error){console.error(r.error);$("usend").disabled=false;toast("Couldn't send");return}
+      closeU();toast("Message sent ✉️")})}}
+function showMsg(u){
+  updBox('<h3 id="umh"></h3><p id="umt" dir="auto"></p><div class="row"><button class="btn" id="uok">OK</button></div>');
+  $("umh").textContent="✉ "+u.author;$("umt").textContent=u.msg;
+  $("uok").onclick=function(){markMsg(u.ts);closeU()}}
+function checkMsg(){var s=0;try{s=Number(localStorage.getItem("msg_"+me))||0}catch(e){}
+  sb.from("msgs").select("*").neq("author",me).gt("ts",s).order("ts",{ascending:true}).limit(5).then(function(r){
+    var a=r.data||[];if(!a.length)return;
+    showMsg({author:a[a.length-1].author,msg:a.map(function(x){return x.msg}).join("\n\n"),ts:a[a.length-1].ts})})}
+function onMsg(p){var u=p&&p.new;if(!u||u.author===me)return;showMsg(u)}
+function initMsg(){
+  var b=$("mgb");
+  if(!b&&me==="Beshoy"){b=E("button","btn","✉️");b.id="mgb";b.title="Send a message";b.onclick=openMsg;$("out").parentNode.insertBefore(b,$("out"))}
+  if(b)b.style.display=me==="Beshoy"?"":"none";
+  if(!msgInit){msgInit=true;sb.channel("msg").on("postgres_changes",{event:"INSERT",schema:"public",table:"msgs"},onMsg).subscribe()}
+  checkMsg()}
 theme("Karen");
 if(!sb||String(CFG.url).indexOf("YOUR_")===0){err("Setup needed: add your Supabase URL and key in index.html (see README).")}
 else sb.auth.getSession().then(function(r){var ss=r.data&&r.data.session;if(!ss)return;
