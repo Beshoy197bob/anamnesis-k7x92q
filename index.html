@@ -161,6 +161,14 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .evt b{display:block;color:#ecd9a0}
 .evt small{color:#a8966c}
 .evn{position:absolute;top:8px;right:10px;width:8px;height:8px;border-radius:50%;background:#ff4f70}
+ .eva{position:absolute;top:8px;left:10px;background:none;border:1px solid var(--g);color:#ecd9a0;border-radius:50%;width:26px;height:26px;font-size:.85rem;cursor:pointer;z-index:2}
+#ann{position:fixed;inset:0;z-index:96;background:rgba(5,3,2,.88);display:flex;align-items:center;justify-content:center;padding:16px}
+#ann[hidden]{display:none}
+#annbox{position:relative;width:min(440px,100%);border:1px solid var(--g);border-radius:14px;padding:22px 18px;background:#140c09;box-shadow:0 0 40px rgba(0,0,0,.8);text-align:center;color:#ecd9a0}
+#annbox h3{margin:0 0 12px;font:700 1.5rem/1 var(--black)}
+#annbox p{margin:0 0 18px;color:#d8c690;white-space:pre-wrap;text-align:start;line-height:1.5}
+#annbox textarea{width:100%;min-height:100px;box-sizing:border-box;margin-bottom:14px;padding:10px;border-radius:8px;border:1px solid #6a5527;background:#0d0807;color:#ecd9a0;font:inherit;resize:vertical}
+#annbox .row{display:flex;gap:10px;justify-content:center}
 </style>
 <script>window.APP_CONFIG={url:"https://acygrvswludinqbealdp.supabase.co",anonKey:"sb_publishable_EP6iI-Osdp9jj4w0odmxNg_RIwl7VnL",emails:{Beshoy:"beshoy@anamnesis.com",Karen:"karen@anamnesis.com"}};</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
@@ -233,7 +241,7 @@ function load(){sb.from("memories").select("*").order("ts",{ascending:false}).th
     if(bad){console.error("signed url error:",bad,s);err("Photos can't be read from storage: "+bad)}else err("");
     var docs=rows.map(function(x){return{id:x.id,data:function(){return{path:x.img_path,img:urls[x.img_path],caption:x.caption,author:x.author,ts:Number(x.ts),likes:x.likes||[],fav:!!x.fav}}}});
     render({docs:docs,size:docs.length})})})}
-function enter(u,fresh){me=u;initEvents();initMsg();initUpd();logVisit();initSeen();if(fresh)try{localStorage.setItem("who",u)}catch(e){}
+function enter(u,fresh){me=u;initAnn();initEvents();initMsg();initUpd();logVisit();initSeen();if(fresh)try{localStorage.setItem("who",u)}catch(e){}
   theme(u);$("hAv").textContent=TH[u].e;$("hName").textContent=TH[u].n;
   $("splash").classList.add("out");$("app").hidden=false;setTimeout(function(){$("splash").hidden=true},950);
   document.querySelectorAll(".card").forEach(function(c){io.observe(c)})}
@@ -441,7 +449,8 @@ function openEvents(){
   EVENTS.forEach(function(ev){
     var c=E("div","evc");
     c.innerHTML='<span class="eve">'+ev.emoji+'</span><div class="evt"><b>'+ev.title+'</b><small>'+ev.date+'</small></div>';
-    if(seen.indexOf(ev.id)<0){var n=E("span","evn");c.appendChild(n)}
+        if(seen.indexOf(ev.id)<0){var n=E("span","evn");c.appendChild(n)}
+    if(me==="Beshoy"){var ab=E("button","eva","📣");ab.onclick=function(e2){e2.stopPropagation();openAnnounce(ev)};c.appendChild(ab)}
     c.onclick=function(){evMark(ev.id);location.href=ev.path};
     list.appendChild(c)});
   box.hidden=false}
@@ -451,6 +460,40 @@ function initEvents(){
     var dot=E("span","");dot.id="evdot";b.appendChild(dot);
     b.onclick=openEvents;$("out").parentNode.insertBefore(b,$("out"))}
   updEvDot()}
+ function openAnnounce(ev){
+  var box=$("ann");
+  if(!box){box=E("div","");box.id="ann";box.hidden=true;
+    box.innerHTML='<div id="annbox"></div>';document.body.appendChild(box);
+    box.onclick=function(e){if(e.target===box)box.hidden=true}}
+  var sugg="✦ I made you something — "+ev.title+". Open it when you're ready.";
+  $("annbox").innerHTML='<h3>Announce: '+ev.title+'</h3><textarea id="amsg" maxlength="300" dir="auto"></textarea><div class="row"><button class="btn" id="asend">Send</button><button class="btn" id="acx">Cancel</button></div>';
+  $("amsg").value=sugg;
+  $("acx").onclick=function(){box.hidden=true};
+  $("asend").onclick=function(){var m=$("amsg").value.trim();if(!m){toast("Write something first");return}
+    $("asend").disabled=true;
+    sb.from("announces").insert({author:me,title:ev.title,msg:m,url:ev.path,ts:Date.now()}).then(function(r){
+      if(r.error){console.error(r.error);$("asend").disabled=false;toast("Couldn't send");return}
+      box.hidden=true;toast("Announced 📣")})};
+  box.hidden=false}
+var annInit=false;
+function markAnn(ts){try{localStorage.setItem("ann_"+me,String(ts))}catch(e){}}
+function showAnn(a){
+  var box=$("ann");
+  if(!box){box=E("div","");box.id="ann";box.hidden=true;
+    box.innerHTML='<div id="annbox"></div>';document.body.appendChild(box);
+    box.onclick=function(e){if(e.target===box)box.hidden=true}}
+  $("annbox").innerHTML='<h3>✦ '+a.title+'</h3><p id="anmt" dir="auto"></p><div class="row"><button class="btn" id="ango">Open</button><button class="btn" id="anlat">Later</button></div>';
+  $("anmt").textContent=a.msg;
+  $("anlat").onclick=function(){markAnn(a.ts);box.hidden=true};
+  $("ango").onclick=function(){markAnn(a.ts);location.href=a.url};
+  box.hidden=false}
+function checkAnn(){var s=0;try{s=Number(localStorage.getItem("ann_"+me))||0}catch(e){}
+  sb.from("announces").select("*").neq("author",me).gt("ts",s).order("ts",{ascending:false}).limit(1).then(function(r){
+    var a=r.data&&r.data[0];if(a)showAnn(a)})}
+function onAnn(p){var a=p&&p.new;if(!a||a.author===me)return;showAnn(a)}
+function initAnn(){
+  if(!annInit){annInit=true;sb.channel("ann").on("postgres_changes",{event:"INSERT",schema:"public",table:"announces"},onAnn).subscribe()}
+  checkAnn()}
 theme("Karen");
 if(!sb||String(CFG.url).indexOf("YOUR_")===0){err("Setup needed: add your Supabase URL and key in index.html (see README).")}
 else sb.auth.getSession().then(function(r){var ss=r.data&&r.data.session;if(!ss)return;
