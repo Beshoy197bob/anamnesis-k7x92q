@@ -148,6 +148,19 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 #ubox p{margin:0 0 18px;color:#d8c690;white-space:pre-wrap;text-align:start;line-height:1.5}
 #ubox textarea{width:100%;min-height:110px;box-sizing:border-box;margin-bottom:14px;padding:10px;border-radius:8px;border:1px solid #6a5527;background:#0d0807;color:#ecd9a0;font:inherit;resize:vertical}
 #ubox .row{display:flex;gap:10px;justify-content:center}
+ #evb{position:relative}
+#evdot{position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:#ff4f70;box-shadow:0 0 8px rgba(255,80,110,.9)}
+#events{position:fixed;inset:0;z-index:85;background:radial-gradient(circle at 50% 25%,rgba(40,20,40,.95),rgba(6,4,5,.98));display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 16px) 14px 16px}
+#events[hidden]{display:none}
+#evbox{position:relative;width:min(480px,100%);max-height:100%;overflow:auto;border:1px solid var(--g);border-radius:14px;padding:20px 16px;background:rgba(15,9,7,.9);box-shadow:0 0 40px rgba(0,0,0,.8)}
+#evbox h3{margin:0 0 14px;text-align:center;font:700 1.8rem/1 var(--black);color:#ecd9a0}
+#evx{position:absolute;top:8px;right:10px;background:none;border:0;color:#ecd9a0;font-size:1.2rem;cursor:pointer}
+.evc{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #6a5527;border-radius:10px;margin-bottom:10px;cursor:pointer;background:rgba(255,255,255,.02);position:relative}
+.evc:active{background:rgba(255,255,255,.07)}
+.eve{font-size:1.6rem}
+.evt b{display:block;color:#ecd9a0}
+.evt small{color:#a8966c}
+.evn{position:absolute;top:8px;right:10px;width:8px;height:8px;border-radius:50%;background:#ff4f70}
 </style>
 <script>window.APP_CONFIG={url:"https://acygrvswludinqbealdp.supabase.co",anonKey:"sb_publishable_EP6iI-Osdp9jj4w0odmxNg_RIwl7VnL",emails:{Beshoy:"beshoy@anamnesis.com",Karen:"karen@anamnesis.com"}};</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
@@ -220,7 +233,7 @@ function load(){sb.from("memories").select("*").order("ts",{ascending:false}).th
     if(bad){console.error("signed url error:",bad,s);err("Photos can't be read from storage: "+bad)}else err("");
     var docs=rows.map(function(x){return{id:x.id,data:function(){return{path:x.img_path,img:urls[x.img_path],caption:x.caption,author:x.author,ts:Number(x.ts),likes:x.likes||[],fav:!!x.fav}}}});
     render({docs:docs,size:docs.length})})})}
-function enter(u,fresh){me=u;initMsg();initUpd();logVisit();initSeen();if(fresh)try{localStorage.setItem("who",u)}catch(e){}
+function enter(u,fresh){me=u;initEvents();initMsg();initUpd();logVisit();initSeen();if(fresh)try{localStorage.setItem("who",u)}catch(e){}
   theme(u);$("hAv").textContent=TH[u].e;$("hName").textContent=TH[u].n;
   $("splash").classList.add("out");$("app").hidden=false;setTimeout(function(){$("splash").hidden=true},950);
   document.querySelectorAll(".card").forEach(function(c){io.observe(c)})}
@@ -409,6 +422,35 @@ function initMsg(){
   if(b)b.style.display=me==="Beshoy"?"":"none";
   if(!msgInit){msgInit=true;sb.channel("msg").on("postgres_changes",{event:"INSERT",schema:"public",table:"msgs"},onMsg).subscribe()}
   checkMsg()}
+ var EVENTS=[
+  {id:"12-12",title:"Our Constellation",date:"Dec 12, 2026",emoji:"✦",path:"events/12-12/"}
+  // ضيف هنا كل مناسبة جديدة، مثال:
+  // ,{id:"valentine-2027",title:"Valentine's Day",date:"Feb 14, 2027",emoji:"💌",path:"events/valentine-2027/"}
+];
+function evSeen(){try{return JSON.parse(localStorage.getItem("ev_seen_"+me)||"[]")}catch(e){return[]}}
+function evMark(id){var s=evSeen();if(s.indexOf(id)<0){s.push(id);try{localStorage.setItem("ev_seen_"+me,JSON.stringify(s))}catch(e){}}updEvDot()}
+function updEvDot(){var dot=$("evdot");if(!dot)return;var seen=evSeen();dot.hidden=!EVENTS.some(function(e){return seen.indexOf(e.id)<0})}
+function openEvents(){
+  var box=$("events");
+  if(!box){box=E("div","");box.id="events";box.hidden=true;
+    box.innerHTML='<div id="evbox"><button id="evx">✕</button><h3>Our Little Events</h3><div id="evlist"></div></div>';
+    document.body.appendChild(box);
+    box.onclick=function(e){if(e.target===box)box.hidden=true};
+    $("evx").onclick=function(){box.hidden=true}}
+  var list=$("evlist");list.innerHTML="";var seen=evSeen();
+  EVENTS.forEach(function(ev){
+    var c=E("div","evc");
+    c.innerHTML='<span class="eve">'+ev.emoji+'</span><div class="evt"><b>'+ev.title+'</b><small>'+ev.date+'</small></div>';
+    if(seen.indexOf(ev.id)<0){var n=E("span","evn");c.appendChild(n)}
+    c.onclick=function(){evMark(ev.id);location.href=ev.path};
+    list.appendChild(c)});
+  box.hidden=false}
+function initEvents(){
+  var b=$("evb");
+  if(!b){b=E("button","btn","🎁");b.id="evb";b.title="Events";
+    var dot=E("span","");dot.id="evdot";b.appendChild(dot);
+    b.onclick=openEvents;$("out").parentNode.insertBefore(b,$("out"))}
+  updEvDot()}
 theme("Karen");
 if(!sb||String(CFG.url).indexOf("YOUR_")===0){err("Setup needed: add your Supabase URL and key in index.html (see README).")}
 else sb.auth.getSession().then(function(r){var ss=r.data&&r.data.session;if(!ss)return;
