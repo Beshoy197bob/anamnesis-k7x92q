@@ -149,7 +149,7 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 #ubox textarea{width:100%;min-height:110px;box-sizing:border-box;margin-bottom:14px;padding:10px;border-radius:8px;border:1px solid #6a5527;background:#0d0807;color:#ecd9a0;font:inherit;resize:vertical}
 #ubox .row{display:flex;gap:10px;justify-content:center}
  #evb{position:relative}
-#evdot{position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:#ff4f70;box-shadow:0 0 8px rgba(255,80,110,.9)}
+#evdot{position:absolute;top:50%;right:12px;transform:translateY(-50%);width:9px;height:9px;border-radius:50%;background:#ff4f70;box-shadow:0 0 8px rgba(255,80,110,.9)}
 #events{position:fixed;inset:0;z-index:85;background:radial-gradient(circle at 50% 25%,rgba(40,20,40,.95),rgba(6,4,5,.98));display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 16px) 14px 16px}
 #events[hidden]{display:none}
 #evbox{position:relative;width:min(480px,100%);max-height:100%;overflow:auto;border:1px solid var(--g);border-radius:14px;padding:20px 16px;background:rgba(15,9,7,.9);box-shadow:0 0 40px rgba(0,0,0,.8)}
@@ -169,6 +169,11 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 #annbox p{margin:0 0 18px;color:#d8c690;white-space:pre-wrap;text-align:start;line-height:1.5}
 #annbox textarea{width:100%;min-height:100px;box-sizing:border-box;margin-bottom:14px;padding:10px;border-radius:8px;border:1px solid #6a5527;background:#0d0807;color:#ecd9a0;font:inherit;resize:vertical}
 #annbox .row{display:flex;gap:10px;justify-content:center}
+ #menuWrap{position:relative}
+#menu{position:absolute;top:calc(100% + 8px);right:0;min-width:220px;background:#140c09;border:1px solid var(--g);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.8);padding:6px;z-index:40;display:flex;flex-direction:column;gap:2px}
+#menu[hidden]{display:none}
+.mi{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:center;width:100%;padding:10px 14px;border-radius:8px;color:#ecd9a0;font-family:var(--deco);font-size:.85rem;letter-spacing:.03em;cursor:pointer}
+.mi:hover,.mi:active{background:rgba(201,165,74,.14)}
 </style>
 <script>window.APP_CONFIG={url:"https://acygrvswludinqbealdp.supabase.co",anonKey:"sb_publishable_EP6iI-Osdp9jj4w0odmxNg_RIwl7VnL",emails:{Beshoy:"beshoy@anamnesis.com",Karen:"karen@anamnesis.com"}};</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
@@ -188,8 +193,7 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 </div>
 
 <div id="app" hidden>
-  <header><div class="av" id="hAv"></div><div><h2 id="hName"></h2><small><span id="cnt">0</span> memories<span id="tg"></span></small></div><div class="sp"></div><button class="btn" id="bell">🔔</button><button class="btn" id="ping">💭</button><button class="btn" id="gb">🌹</button><button class="btn" id="out">Logout</button></header>
-  <div id="err" hidden></div>
+<header><div class="av" id="hAv"></div><div><h2 id="hName"></h2><small><span id="cnt">0</span> memories<span id="tg"></span></small></div><div class="sp"></div><div id="menuWrap"><button class="btn" id="more">⋮</button><div id="menu" hidden><button class="mi" id="bell">🔔 Notifications</button><button class="mi" id="ping">💭 Thinking of you</button><button class="mi" id="gb">🌹 Garden</button></div></div><button class="btn" id="out">Logout</button></header>  <div id="err" hidden></div>
   <div class="wrap"><div id="tabs"><button class="tab on" data-f="all">All</button><button class="tab" data-f="fav">⭐ Favorites</button></div><div id="nofav" hidden>No favorites yet — tap ☆ on a memory ✠</div><div id="feed"></div><div id="empty" hidden>The chronicle is empty... capture your first memory ✠</div></div>
   <button id="fab">📷</button>
 </div>
@@ -401,8 +405,7 @@ function checkUpd(){sb.from("updates").select("*").order("ts",{ascending:false})
 function onUpd(p){var u=p&&p.new;if(!u||u.author===me)return;showUpd(u)}
 function initUpd(){
   var b=$("upb");
-  if(!b&&me==="Beshoy"){b=E("button","btn","📣");b.id="upb";b.title="Send an update";b.onclick=openSend;$("out").parentNode.insertBefore(b,$("out"))}
-  if(b)b.style.display=me==="Beshoy"?"":"none";
+if(!b&&me==="Beshoy"){b=E("button","mi","📣 Send an update");b.id="upb";b.onclick=openSend;$("menu").appendChild(b)}  if(b)b.style.display=me==="Beshoy"?"":"none";
   if(!updInit){updInit=true;sb.channel("upd").on("postgres_changes",{event:"INSERT",schema:"public",table:"updates"},onUpd).subscribe()}
   checkUpd()}
  var msgInit=false;
@@ -456,10 +459,8 @@ function openEvents(){
   box.hidden=false}
 function initEvents(){
   var b=$("evb");
-  if(!b){b=E("button","btn","🎁");b.id="evb";b.title="Events";
-    var dot=E("span","");dot.id="evdot";b.appendChild(dot);
-    b.onclick=openEvents;$("out").parentNode.insertBefore(b,$("out"))}
-  updEvDot()}
+if(!b){b=E("button","mi","🎁 Events");b.id="evb";    var dot=E("span","");dot.id="evdot";b.appendChild(dot);
+b.onclick=openEvents;$("menu").appendChild(b)}  updEvDot()}
  function openAnnounce(ev){
   var box=$("ann");
   if(!box){box=E("div","");box.id="ann";box.hidden=true;
@@ -494,6 +495,9 @@ function onAnn(p){var a=p&&p.new;if(!a||a.author===me)return;showAnn(a)}
 function initAnn(){
   if(!annInit){annInit=true;sb.channel("ann").on("postgres_changes",{event:"INSERT",schema:"public",table:"announces"},onAnn).subscribe()}
   checkAnn()}
+ $("more").onclick=function(e){e.stopPropagation();$("menu").hidden=!$("menu").hidden};
+document.addEventListener("click",function(e){var m=$("menu");if(!m||m.hidden)return;if(!m.contains(e.target)&&e.target!==$("more"))m.hidden=true});
+$("menu").addEventListener("click",function(e){if(e.target.closest(".mi"))setTimeout(function(){$("menu").hidden=true},50)});
 theme("Karen");
 if(!sb||String(CFG.url).indexOf("YOUR_")===0){err("Setup needed: add your Supabase URL and key in index.html (see README).")}
 else sb.auth.getSession().then(function(r){var ss=r.data&&r.data.session;if(!ss)return;
