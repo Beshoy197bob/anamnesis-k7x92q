@@ -429,7 +429,7 @@ function checkMsg(){var s=0;try{s=Number(localStorage.getItem("msg_"+me))||0}cat
 function onMsg(p){var u=p&&p.new;if(!u||u.author===me)return;showMsg(u)}
 function initMsg(){
   var b=$("mgb");
-if(!b&&me==="Beshoy"){b=E("button","mi","✉️ Send a message");b.id="mgb";b.onclick=openMsg;$("menu").appendChild(b)}  if(b)b.style.display=me==="Beshoy"?"":"none";
+  if(!b){b=E("button","mi","✉️ Send a message");b.id="mgb";b.onclick=openMsg;$("menu").appendChild(b)}
   if(!msgInit){msgInit=true;sb.channel("msg").on("postgres_changes",{event:"INSERT",schema:"public",table:"msgs"},onMsg).subscribe()}
   checkMsg()}
  var EVENTS=[
