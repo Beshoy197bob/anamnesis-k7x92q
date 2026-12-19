@@ -434,7 +434,7 @@ function initMsg(){
   if(!msgInit){msgInit=true;sb.channel("msg").on("postgres_changes",{event:"INSERT",schema:"public",table:"msgs"},onMsg).subscribe()}
   checkMsg()}
  var EVENTS=[
-  {id:"12-12",title:"Our Constellation",date:"Dec 12, 2026",emoji:"✦",path:"events/12-12/"}
+  {id:"12-12",title:"Our Constellation",date:"Dec 12, 2026",emoji:"✦",path:"events/12-12/"},{id:"dec-18",title:"December 18",date:"December 18",emoji:"🌇",path:"events/dec-18/"}
   // ضيف هنا كل مناسبة جديدة، مثال:
   // ,{id:"valentine-2027",title:"Valentine's Day",date:"Feb 14, 2027",emoji:"💌",path:"events/valentine-2027/"}
 ];
